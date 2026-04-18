@@ -1,0 +1,6 @@
+.idea
+
+__pycache__
+
+job_tracker/credentials
+job_tracker/data
