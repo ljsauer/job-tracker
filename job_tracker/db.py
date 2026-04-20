@@ -10,8 +10,8 @@ import json
 from datetime import date
 from typing import Optional
 
-from config import DATA_FILE
-from models import ApplicationStatus, JobApplication
+from job_tracker.config import DATA_FILE
+from job_tracker.models import ApplicationStatus, JobApplication
 
 
 def _load_raw() -> list[dict]:

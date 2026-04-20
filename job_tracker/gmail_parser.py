@@ -24,8 +24,8 @@ import wsgiref.util
 from typing import Optional
 
 import anthropic
-import db
-from config import (
+from job_tracker import db
+from job_tracker.config import (
     ANTHROPIC_MODEL,
     CREDENTIALS_FILE,
     GMAIL_SCOPES,
@@ -38,7 +38,7 @@ from google_auth_oauthlib.flow import InstalledAppFlow
 from googleapiclient.discovery import build
 import webbrowser
 from google_auth_oauthlib.flow import _RedirectWSGIApp, _WSGIRequestHandler
-from models import ApplicationStatus, JobApplication
+from job_tracker.models import ApplicationStatus, JobApplication
 
 
 logger = logging.getLogger(__name__)

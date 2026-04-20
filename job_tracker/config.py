@@ -23,11 +23,8 @@ GMAIL_SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"]
 # Keywords used to pre-filter emails before sending to Claude.
 # Tuned to catch application confirmations and recruiter outreach.
 GMAIL_SEARCH_QUERY = (
-    "(subject:(application OR applied OR opportunity OR position OR role OR interview "
-    "OR offer OR rejection OR \"thank you for applying\") "
-    "OR from:(greenhouse-mail.io OR lever.co OR jobvite.com OR myworkdayjobs.com "
-    "OR greenhouse.io OR smartrecruiters.com OR taleo.net OR icims.com)) "
-    "newer_than:3d"
+    "(subject:(application OR applied OR applying OR opportunity OR position OR role OR interview "
+    "newer_than:2d"
 )
 
 # --- Anthropic ---
