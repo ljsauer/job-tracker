@@ -25,13 +25,7 @@ from typing import Optional
 
 import anthropic
 from job_tracker import db
-from job_tracker.config import (
-    ANTHROPIC_MODEL,
-    CREDENTIALS_FILE,
-    GMAIL_SCOPES,
-    GMAIL_SEARCH_QUERY,
-    TOKEN_FILE,
-)
+from job_tracker.config import settings
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
@@ -51,12 +45,14 @@ logger = logging.getLogger(__name__)
 def get_gmail_service():
     creds: Optional[Credentials] = None
 
-    if TOKEN_FILE.exists():
+    if settings.token_file.exists():
         try:
-            creds = Credentials.from_authorized_user_file(str(TOKEN_FILE), GMAIL_SCOPES)
+            creds = Credentials.from_authorized_user_file(
+                str(settings.token_file), settings.gmail_scopes
+            )
         except Exception as e:
             logger.info(f"[OK] Need to refresh token due to error: {e}")
-            TOKEN_FILE.unlink()  # Wipe malformed token and re-auth
+            settings.token_file.unlink()  # Wipe malformed token and re-auth
             creds = None
 
     if not creds or not creds.valid:
@@ -65,22 +61,22 @@ def get_gmail_service():
                 creds.refresh(Request())
             except Exception as e:
                 logger.error(f"Error refreshing user token credentials: {e}")
-                TOKEN_FILE.unlink()  # Refresh failed, force re-auth
+                settings.token_file.unlink()  # Refresh failed, force re-auth
                 creds = None
 
     if not creds:
-        if not CREDENTIALS_FILE.exists():
+        if not settings.credentials_file.exists():
             raise FileNotFoundError(
-                f"Google credentials not found at {CREDENTIALS_FILE}."
+                f"Google credentials not found at {settings.credentials_file}."
             )
         # Safe bypass HTTPs check for localhost
         os.environ["OAUTHLIB_INSECURE_TRANSPORT"] = "1"
         flow = InstalledAppFlow.from_client_secrets_file(
-            str(CREDENTIALS_FILE), GMAIL_SCOPES
+            str(settings.credentials_file), settings.gmail_scopes
         )
         creds = _run_local_server_force_port(flow, port=8080)
 
-    with TOKEN_FILE.open("w") as f:
+    with settings.token_file.open("w") as f:
         f.write(creds.to_json())
 
     return build("gmail", "v1", credentials=creds)
@@ -154,7 +150,7 @@ def fetch_recent_job_emails(max_results: int = 25) -> list[dict]:
         .messages()
         .list(
             userId="me",
-            q=GMAIL_SEARCH_QUERY,
+            q=settings.gmail_search_query,
             maxResults=max_results,
         )
         .execute()
@@ -227,7 +223,7 @@ def extract_application_from_email(email: dict) -> Optional[dict]:
     prompt = f"Subject: {email['subject']}\nFrom: {email['sender']}\n\n{email['body']}"
 
     response = client.messages.create(
-        model=ANTHROPIC_MODEL,
+        model=settings.anthropic_model,
         max_tokens=512,
         system=_EXTRACTION_SYSTEM,
         messages=[{"role": "user", "content": prompt}],

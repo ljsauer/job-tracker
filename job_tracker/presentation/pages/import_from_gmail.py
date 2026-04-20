@@ -5,7 +5,7 @@ from job_tracker import gmail_parser
 import streamlit as st
 
 from job_tracker.models import JobApplication
-from job_tracker.config import CREDENTIALS_FILE
+from job_tracker.config import settings
 from job_tracker.presentation.application_form import application_form
 
 logger = logging.getLogger(__name__)
@@ -22,9 +22,9 @@ st.info(
 )
 
 # Check credentials file exists
-if not CREDENTIALS_FILE.exists():
+if not settings.credentials_file.exists():
     st.error(
-        f"Google OAuth credentials not found at `{CREDENTIALS_FILE}`.\n\n"
+        f"Google OAuth credentials not found at `{settings.credentials_file}`.\n\n"
         "**Setup:**\n"
         "1. Go to [Google Cloud Console](https://console.cloud.google.com)\n"
         "2. Create a project → Enable Gmail API\n"

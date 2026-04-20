@@ -10,19 +10,19 @@ import json
 from datetime import date
 from typing import Optional
 
-from job_tracker.config import DATA_FILE
+from job_tracker.config import settings
 from job_tracker.models import ApplicationStatus, JobApplication
 
 
 def _load_raw() -> list[dict]:
-    if not DATA_FILE.exists():
+    if not settings.data_file.exists():
         return []
-    with DATA_FILE.open() as f:
+    with settings.data_file.open() as f:
         return json.load(f)
 
 
 def _save_raw(records: list[dict]) -> None:
-    with DATA_FILE.open("w") as f:
+    with settings.data_file.open("w") as f:
         json.dump(records, f, indent=2, default=str)
 
 

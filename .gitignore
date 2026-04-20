@@ -4,3 +4,4 @@ __pycache__
 
 job_tracker/credentials
 job_tracker/data
+/job_tracker.egg-info

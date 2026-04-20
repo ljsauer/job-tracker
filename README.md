@@ -52,7 +52,7 @@ The token is saved to `credentials/token.json` (gitignored).
 
 ```bash
 cd job_tracker
-streamlit run app.py
+streamlit run presentation/app.py
 
 # If you get errors reading the api key for Anthropic, run:
 ANTHROPIC_API_KEY=$(echo $ANTHROPIC_API_KEY) streamlit run app.py

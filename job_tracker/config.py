@@ -1,32 +1,54 @@
-"""
-Configuration and path constants.
-"""
-
 from pathlib import Path
 
-# --- Directory layout ---
-ROOT_DIR = Path(__file__).parent
-DATA_DIR = ROOT_DIR / "data"
-CREDENTIALS_DIR = ROOT_DIR / "credentials"
+from pydantic import computed_field, model_validator
+from pydantic_settings import BaseSettings
 
-DATA_FILE = DATA_DIR / "applications.json"
-TOKEN_FILE = CREDENTIALS_DIR / "token.json"
-CREDENTIALS_FILE = CREDENTIALS_DIR / "google_credentials.json"
 
-# Ensure dirs exist at import time
-DATA_DIR.mkdir(exist_ok=True)
-CREDENTIALS_DIR.mkdir(exist_ok=True)
+class Settings(BaseSettings):
+    root_dir: Path = Path(__file__).parent
 
-# --- Gmail ---
-GMAIL_SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"]
+    # Gmail
+    gmail_scopes: list[str] = ["https://www.googleapis.com/auth/gmail.readonly"]
+    gmail_search_query: str = (
+        "(subject:(application OR applied OR applying OR opportunity OR position OR role OR interview "
+        "newer_than:2d"
+    )
 
-# Keywords used to pre-filter emails before sending to Claude.
-# Tuned to catch application confirmations and recruiter outreach.
-GMAIL_SEARCH_QUERY = (
-    "(subject:(application OR applied OR applying OR opportunity OR position OR role OR interview "
-    "newer_than:2d"
-)
+    # Anthropic
+    anthropic_model: str = (
+        "claude-haiku-4-5-20251001"  # model used for email extraction
+    )
 
-# --- Anthropic ---
-# Model used for email extraction. Haiku is fast and cheap for this task.
-ANTHROPIC_MODEL = "claude-haiku-4-5-20251001"
+    @computed_field
+    @property
+    def data_dir(self) -> Path:
+        return self.root_dir / "data"
+
+    @computed_field
+    @property
+    def credentials_dir(self) -> Path:
+        return self.root_dir / "credentials"
+
+    @computed_field
+    @property
+    def data_file(self) -> Path:
+        return self.data_dir / "applications.json"
+
+    @computed_field
+    @property
+    def token_file(self) -> Path:
+        return self.credentials_dir / "token.json"
+
+    @computed_field
+    @property
+    def credentials_file(self) -> Path:
+        return self.credentials_dir / "google_credentials.json"
+
+    @model_validator(mode="after")
+    def _create_directories(self) -> "Settings":
+        self.data_dir.mkdir(parents=True, exist_ok=True)
+        self.credentials_dir.mkdir(parents=True, exist_ok=True)
+        return self
+
+
+settings = Settings()
