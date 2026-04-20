@@ -15,7 +15,7 @@ Extraction:
 
 import base64
 import json
-import logging
+from streamlit.logger import get_logger
 import os
 import re
 import socket
@@ -35,7 +35,7 @@ from google_auth_oauthlib.flow import _RedirectWSGIApp, _WSGIRequestHandler
 from job_tracker.models import ApplicationStatus, JobApplication
 
 
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 # ---------------------------------------------------------------------------
 # Authentication
@@ -51,7 +51,7 @@ def get_gmail_service():
                 str(settings.token_file), settings.gmail_scopes
             )
         except Exception as e:
-            logger.info(f"[OK] Need to refresh token due to error: {e}")
+            logger.info(f"Need to refresh auth token. Cause: {e}")
             settings.token_file.unlink()  # Wipe malformed token and re-auth
             creds = None
 
@@ -59,6 +59,7 @@ def get_gmail_service():
         if creds and creds.expired and creds.refresh_token:
             try:
                 creds.refresh(Request())
+                logger.info("Auth token refreshed")
             except Exception as e:
                 logger.error(f"Error refreshing user token credentials: {e}")
                 settings.token_file.unlink()  # Refresh failed, force re-auth
@@ -166,6 +167,7 @@ def fetch_recent_job_emails(max_results: int = 25) -> list[dict]:
 
         # Skip already-imported emails
         if db.email_id_exists(msg_id):
+            logger.debug(f"Already imported email: {msg_ref}")
             continue
 
         msg = (
@@ -222,12 +224,16 @@ def extract_application_from_email(email: dict) -> Optional[dict]:
 
     prompt = f"Subject: {email['subject']}\nFrom: {email['sender']}\n\n{email['body']}"
 
+    logger.debug(prompt)
+
     response = client.messages.create(
         model=settings.anthropic_model,
         max_tokens=512,
         system=_EXTRACTION_SYSTEM,
         messages=[{"role": "user", "content": prompt}],
     )
+
+    logger.debug(response.text)
 
     raw = response.content[0].text.strip()
 
@@ -237,13 +243,16 @@ def extract_application_from_email(email: dict) -> Optional[dict]:
     try:
         data = json.loads(raw)
     except json.JSONDecodeError:
+        logger.error(f"Invalid JSON: {raw}")
         return None
 
     if not data.get("is_job_related", True):
+        logger.debug(f"Not job-related: {raw}")
         return None
 
     # company and role are required minimums
     if not data.get("company") or not data.get("role"):
+        logger.debug(f"Could not extract company/role: {raw}")
         return None
 
     return data
@@ -283,10 +292,12 @@ def import_from_gmail(max_results: int = 25) -> list[JobApplication]:
     Does NOT persist — the UI confirms before calling db.add().
     """
     emails = fetch_recent_job_emails(max_results)
-    candidates = []
+    logger.info(f"Fetched {len(emails)} emails from Gmail")
 
+    candidates = []
     for email in emails:
         extracted = extract_application_from_email(email)
+        logger.info(f"Extracted application from email: {email}")
         if extracted:
             app = build_application_from_extraction(extracted, email["id"])
             candidates.append(app)

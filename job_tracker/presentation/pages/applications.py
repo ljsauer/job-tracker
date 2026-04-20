@@ -1,11 +1,12 @@
-import logging
+from streamlit.logger import get_logger
+
 from job_tracker import db
 import streamlit as st
 
 from job_tracker.models import ApplicationStatus
 from job_tracker.presentation.app import STATUS_COLORS
 
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 
 st.set_page_config(page_title="Applications", layout="wide")

@@ -1,4 +1,4 @@
-import logging
+from streamlit.logger import get_logger
 
 from job_tracker import db
 from job_tracker import gmail_parser
@@ -8,7 +8,7 @@ from job_tracker.models import JobApplication
 from job_tracker.config import settings
 from job_tracker.presentation.application_form import application_form
 
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 
 st.set_page_config(page_title="Import from Gmail", layout="wide")

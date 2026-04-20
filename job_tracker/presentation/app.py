@@ -5,13 +5,12 @@ Run with:
     streamlit run app.py
 """
 
-import logging
-
 import streamlit as st
+from streamlit.logger import get_logger
 
 from job_tracker import db
 
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 # ---------------------------------------------------------------------------
 # Page config
