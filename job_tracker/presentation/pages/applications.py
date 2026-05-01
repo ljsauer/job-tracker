@@ -60,7 +60,7 @@ for app in filtered:
         with ec1:
             st.write(f"**Status:** {app.status.value}")
             st.write(f"**Date Applied:** {app.date_applied}")
-            st.write(f"**Salary:** {app.salary_display}")
+            st.write(f"**Salary:** `{app.salary_display}`")
             if app.url:
                 st.write(f"**URL:** [{app.url}]({app.url})")
         with ec2:

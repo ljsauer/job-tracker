@@ -17,7 +17,6 @@ import base64
 import json
 from streamlit.logger import get_logger
 import os
-import re
 import socket
 import wsgiref.simple_server
 import wsgiref.util
@@ -51,35 +50,37 @@ def get_gmail_service():
                 str(settings.token_file), settings.gmail_scopes
             )
         except Exception as e:
-            logger.info(f"Need to refresh auth token. Cause: {e}")
-            settings.token_file.unlink()  # Wipe malformed token and re-auth
+            logger.warning(f"Malformed token file, wiping. Cause: {e}")
+            settings.token_file.unlink()
+            creds = None
+
+    if creds and creds.expired and creds.refresh_token:
+        try:
+            creds.refresh(Request())
+            logger.info(f"Auth token refreshed. Scopes: {creds.scopes}")
+        except Exception as e:
+            logger.error(f"Token refresh failed, forcing re-auth: {e}")
+            settings.token_file.unlink()
             creds = None
 
     if not creds or not creds.valid:
-        if creds and creds.expired and creds.refresh_token:
-            try:
-                creds.refresh(Request())
-                logger.info("Auth token refreshed")
-            except Exception as e:
-                logger.error(f"Error refreshing user token credentials: {e}")
-                settings.token_file.unlink()  # Refresh failed, force re-auth
-                creds = None
-
-    if not creds:
         if not settings.credentials_file.exists():
             raise FileNotFoundError(
                 f"Google credentials not found at {settings.credentials_file}."
             )
-        # Safe bypass HTTPs check for localhost
         os.environ["OAUTHLIB_INSECURE_TRANSPORT"] = "1"
         flow = InstalledAppFlow.from_client_secrets_file(
             str(settings.credentials_file), settings.gmail_scopes
         )
         creds = _run_local_server_force_port(flow, port=8080)
 
+    if not creds or not creds.valid:
+        raise RuntimeError("Failed to obtain valid credentials.")
+
     with settings.token_file.open("w") as f:
         f.write(creds.to_json())
 
+    logger.info(f"Building Gmail service. Valid: {creds.valid}, Scopes: {creds.scopes}")
     return build("gmail", "v1", credentials=creds)
 
 
@@ -205,17 +206,16 @@ Fields to extract (use null for anything not found):
   "company":    string | null,
   "role":       string | null,
   "url":        string | null,
-  "salary_min": integer | null,   // annual USD, numbers only
+  "salary_min": integer | null, // annual USD, numbers only
   "salary_max": integer | null,
-  "status":     one of ["Applied", "Phone Screen", "Interview", 
-                        "Offer", "Rejected", "Withdrawn"] | null,
-  "notes":      string | null,    // one concise sentence max
-  "is_job_related": boolean       // false if this email is clearly not job-related
+  "status":     one of ["Applied", "Phone Screen", "Interview", "Offer", "Rejected", "Withdrawn"] | null,
+  "notes":      string | null,  // one-two sentences that are of significant value to note, otherwise null
+  "is_job_related": boolean,    // false if this email is clearly not job-related
 }
 """
 
 
-def extract_application_from_email(email: dict) -> Optional[dict]:
+def extract_application_from_email(email: dict) -> dict | None:
     """
     Send email content to Claude and return a parsed dict, or None if
     Claude determines the email isn't job-related.
@@ -224,21 +224,26 @@ def extract_application_from_email(email: dict) -> Optional[dict]:
 
     prompt = f"Subject: {email['subject']}\nFrom: {email['sender']}\n\n{email['body']}"
 
-    logger.debug(prompt)
-
     response = client.messages.create(
         model=settings.anthropic_model,
-        max_tokens=512,
+        max_tokens=1024,
         system=_EXTRACTION_SYSTEM,
         messages=[{"role": "user", "content": prompt}],
     )
 
-    logger.debug(response.text)
-
     raw = response.content[0].text.strip()
 
-    # Strip accidental markdown fences
-    raw = re.sub(r"^```json\s*|^```\s*|```$", "", raw, flags=re.MULTILINE).strip()
+    if response.stop_reason != "end_turn":
+        logger.error(
+            f"Extraction truncated (stop_reason={response.stop_reason}): {raw}"
+        )
+        return None
+
+    if raw.startswith("```"):
+        raw = raw.split("\n", 1)[-1]  # drop opening fence line
+    if raw.endswith("```"):
+        raw = raw.rsplit("```", 1)[0]  # drop closing fence
+    raw = raw.strip()
 
     try:
         data = json.loads(raw)
@@ -291,13 +296,13 @@ def import_from_gmail(max_results: int = 25) -> list[JobApplication]:
     Full pipeline: fetch → extract → return list of candidate applications.
     Does NOT persist — the UI confirms before calling db.add().
     """
+    logger.info(f"Attempting to fetch {max_results} emails from Gmail. . .")
     emails = fetch_recent_job_emails(max_results)
     logger.info(f"Fetched {len(emails)} emails from Gmail")
 
     candidates = []
     for email in emails:
         extracted = extract_application_from_email(email)
-        logger.info(f"Extracted application from email: {email}")
         if extracted:
             app = build_application_from_extraction(extracted, email["id"])
             candidates.append(app)

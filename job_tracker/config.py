@@ -9,10 +9,7 @@ class Settings(BaseSettings):
 
     # Gmail
     gmail_scopes: list[str] = ["https://www.googleapis.com/auth/gmail.readonly"]
-    gmail_search_query: str = (
-        "(subject:(application OR applied OR applying OR opportunity OR position OR role OR interview "
-        "newer_than:2d"
-    )
+    gmail_search_query: str = "label:jobapps newer_than:14d"
 
     # Anthropic
     anthropic_model: str = (
