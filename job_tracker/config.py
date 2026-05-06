@@ -16,6 +16,9 @@ class Settings(BaseSettings):
         "claude-haiku-4-5-20251001"  # model used for email extraction
     )
 
+    # Ollama
+    ollama_model: str = "mistral-nemo"
+
     @computed_field
     @property
     def data_dir(self) -> Path:

@@ -1,7 +1,12 @@
+from job_tracker.email_extractor import (
+    extract_application_from_email,
+    build_application_from_extraction,
+)
+
+from job_tracker.gmail_parser import GmailParser
 from streamlit.logger import get_logger
 
 from job_tracker import db
-from job_tracker import gmail_parser
 import streamlit as st
 
 from job_tracker.models import JobApplication
@@ -40,7 +45,7 @@ def render():
     if st.button("📬 Fetch & Extract", use_container_width=True):
         with st.spinner("Connecting to Gmail and running extraction…"):
             try:
-                candidates = gmail_parser.import_from_gmail(max_emails)
+                candidates = fetch_and_extract_emails(max_emails)
             except FileNotFoundError as e:
                 logger.info(f"Could not find email to import: {e}")
                 st.stop()
@@ -89,3 +94,15 @@ def render():
         if st.button("Clear Import Queue"):
             del st.session_state["import_candidates"]
             st.rerun()
+
+
+def fetch_and_extract_emails(max_results: int = 25):
+    parser = GmailParser()
+    emails = parser.fetch_recent_job_emails(max_results)
+    candidates = []
+    for email in emails:
+        extracted = extract_application_from_email(email)
+        if extracted:
+            app = build_application_from_extraction(extracted, email["id"])
+            candidates.append(app)
+    return candidates

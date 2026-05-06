@@ -23,6 +23,8 @@ dependencies = [
     "pandas>=2.2.0",
     "pydantic>=2.13.2",
     "pydantic-settings>=2.11.0",
+    "ollama>=0.6.2",
+    "protobuf>=6.33.6",
 ]
 
 [project.optional-dependencies]
